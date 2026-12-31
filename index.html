@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maschenfenster</title>
+<meta name="claude:search" content="Begleiter für Strick- und Häkelschriften. Man lädt ein Foto oder einen Screenshot einer Strickschrift, zieht vier Ecken darauf, gibt Maschen und Reihen an und arbeitet das Muster in kleinen Maschenfenstern ab. Zeigt Fortschritt, Arbeitsrichtung und die vorherige Reihe. Pflaumenfarben mit Gelb. Auch: Reihenzähler, Chart-Tracker, knitting chart companion.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#4a1d4f">
+<meta name="apple-mobile-web-app-title" content="Maschen">
+<style>
+@font-face{font-family:Rubik;src:url(rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#1b0f1e);--ink:light-dark(#2a1230,#f8eef6);--soft:light-dark(#f7e6ef,#321d37);
+--mute:light-dark(#6d5273,#c3a9c8);--line:light-dark(#e3cbdc,#4c3152);--band:light-dark(#4a1d4f,#2c1431);
+--gold:#ffc53d;--done:rgba(24,170,105,.45);--win:#0b62ff;--bad:light-dark(#b3123c,#ff8fa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}
+header{background:var(--band);color:#fff;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;padding:4px 8px;flex:none}
+header h1{font-size:19px;font-weight:600;margin:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{background:none;color:#fff}
+main{flex:1;overflow:auto;width:100%;max-width:760px;margin:0 auto;padding:16px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:12px;min-height:44px;min-width:44px;padding:0 16px;cursor:pointer;background:var(--soft);touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.icon{padding:0;display:grid;place-items:center}
+.icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.main{background:var(--gold);color:#2a1230;font-weight:600;min-height:52px}
+.wide{width:100%}
+.bad{color:var(--bad)}
+:focus-visible{outline:3px solid var(--win);outline-offset:2px}
+input,select{height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;width:100%}
+label,.lab{display:block;font-weight:500;margin:0 0 6px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:15px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:12px;align-items:center;background:var(--soft);border-radius:16px;padding:10px;margin-bottom:12px}
+.card .open{display:contents}
+.card .pic{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--line);display:block;padding:0}
+.card .txt{background:none;text-align:left;padding:4px 0;height:auto;line-height:1.35}
+.card b{display:block;font-weight:600;overflow-wrap:anywhere}
+.bar{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:#18aa69}
+.empty{text-align:center;max-width:420px;margin:4vh auto 0}
+.empty canvas{width:min(70%,260px);border-radius:16px;margin-bottom:20px}
+.empty h2{font-size:26px;line-height:1.15;margin:0 0 10px}
+.stack{display:grid;gap:10px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.steps button,.seg button{padding:0 4px;font-size:15px}
+.steps [aria-current],.seg [aria-pressed=true]{background:var(--band);color:#fff}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.num{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}.num button{padding:0;font-size:22px}.num input{text-align:center;padding:0}
+.crop{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;margin:0 auto}
+.crop canvas{display:block;width:100%;border-radius:8px}
+.crop .h{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;min-width:0;min-height:0;padding:0;border-radius:50%;background:rgba(255,197,61,.25);border:3px solid var(--gold);touch-action:none}
+.crop .h::after{content:"";position:absolute;inset:18px;border-radius:50%;background:#e0115f}
+#loupe{position:fixed;z-index:5;width:130px;height:130px;border-radius:50%;border:4px solid var(--gold);display:none;pointer-events:none;background:#000}
+.view{overflow:auto;background:var(--soft);border-radius:14px;display:flex;-webkit-overflow-scrolling:touch}
+.sheet{position:relative;margin:auto;flex:none}
+.sheet canvas{display:block;width:100%;height:100%}
+.sheet i{position:absolute;pointer-events:none}
+.sheet .d{background:var(--done)}.sheet .w{border:3px solid var(--win);box-shadow:0 0 0 1.5px #fff,inset 0 0 0 1px #fff}
+.sheet .first{border:3px solid var(--gold)}
+.zoom{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-variant-numeric:tabular-nums}
+.zoom button{font-size:22px;padding:0}.zoom span{min-width:52px;text-align:center}
+.work{display:flex;flex-direction:column;gap:8px;overflow:hidden;padding:10px 16px 14px}
+.work .view{flex:1;min-height:90px}
+.info{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.info span:last-child{text-align:right}
+.info button{background:var(--soft);font-weight:600;font-size:18px}
+.dir{display:block;text-align:center;font-weight:500}
+.tiles{display:grid;gap:6px;justify-content:center}
+.tiles canvas{width:100%;aspect-ratio:1;border-radius:6px;border:1.5px solid var(--mute);display:block}
+.tiles .prev{width:52%;margin:0 auto;opacity:.6}
+.go{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.go button{min-height:64px;font-size:18px}
+dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(92vw,400px);padding:22px}
+dialog::backdrop{background:rgba(20,5,24,.6)}
+dialog h2{margin:0 0 14px;font-size:21px}
+dialog .stack{margin-top:16px}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 16px;display:none;align-items:center;gap:12px;width:max-content;max-width:92vw}
+#toast button{background:none;color:inherit;text-decoration:underline;padding:0 4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row input{width:28px;height:28px;flex:none;accent-color:#a03a86}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><header><span></span><h1>Maschenfenster</h1><span></span></header><main><p class="mute">Lade Projekte …</p></main></div>
+<canvas id="loupe" width="260" height="260"></canvas>
+<div id="toast" role="status"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="photo" accept="image/*" hidden>
+<input type="file" id="backup" accept=".json,application/json" hidden>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dlg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const IC={back:'<path d="M15 5l-7 7 7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
+ gear:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+const icon=(id,n,l)=>`<button class="icon" id="${id}" aria-label="${l}"><svg viewBox="0 0 24 24">${IC[n]}</svg></button>`;
+
+/* ---------- Zähl-Logik ----------
+   Reihe 1 liegt an der Startkante. Spalten sind Bildspalten ab links (0).
+   pos.i = Zahl der fertigen aktiven Maschen in Reihe pos.r */
+const MAXN=300;
+const imgRow=(p,r)=>p.start[0]==='b'?p.rows-r:r-1;
+const goesLeft=(p,r)=>{const first=p.start[1]==='r';return p.mode==='round'||r%2===1?first:!first};
+function bits(p){
+  if(p._b&&p._bs===p.off&&p._bn===p.cols*p.rows)return p._b;
+  const n=p.cols*p.rows,b=new Uint8Array(n);
+  if(p.off){const s=atob(p.off);for(let i=0;i<n;i++)if(s.charCodeAt(i>>3)>>(i&7)&1)b[i]=1}
+  p._bs=p.off;p._bn=n;return p._b=b;
+}
+function pack(b){const a=new Uint8Array(Math.ceil(b.length/8));let any=0;b.forEach((v,i)=>{if(v){a[i>>3]|=1<<(i&7);any=1}});return any?btoa(Array.from(a,c=>String.fromCharCode(c)).join('')):''}
+function rowCells(p,r){
+  if(r<1||r>p.rows)return[];
+  const b=bits(p),y=imgRow(p,r)*p.cols,o=[];
+  for(let c=0;c<p.cols;c++)if(!b[y+c])o.push(c);
+  return goesLeft(p,r)?o.reverse():o;
+}
+const nextRow=(p,r,d)=>{for(r+=d;r>=1&&r<=p.rows;r+=d)if(rowCells(p,r).length)return r;return 0};
+function norm(p){
+  let r=clamp(p.pos.r|0||1,1,p.rows),n=rowCells(p,r).length;
+  if(!n){const q=nextRow(p,r,1)||nextRow(p,r,-1);return q?{r:q,i:0}:{r:1,i:0}}
+  const i=clamp(p.pos.i|0,0,n);
+  if(i===n){const q=nextRow(p,r,1);if(q)return{r:q,i:0}}
+  return{r,i};
+}
+function stepFwd(p){
+  const {r,i}=norm(p),n=rowCells(p,r).length,j=Math.min(n,i+p.win);
+  if(j>=n){const q=nextRow(p,r,1);return q?{r:q,i:0}:{r,i:n}}
+  return{r,i:j};
+}
+function stepBack(p){
+  const {r,i}=norm(p);
+  if(i>0)return{r,i:Math.max(0,Math.ceil(i/p.win)*p.win-p.win)};
+  const q=nextRow(p,r,-1);if(!q)return{r,i};
+  return{r:q,i:Math.floor((rowCells(p,q).length-1)/p.win)*p.win};
+}
+function doneShare(p){
+  const {r,i}=norm(p);let d=i,t=0;
+  for(let k=1;k<=p.rows;k++){const n=rowCells(p,k).length;t+=n;if(k<r)d+=n}
+  return t?d/t:0;
+}
+
+/* ---------- Bild ---------- */
+/* Einheitsquadrat -> Viereck (Ecken: lo, ro, ru, lu) */
+function homo(q){
+  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=q,dx1=x1-x2,dx2=x3-x2,sx=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,sy=y0-y1+y2-y3;
+  const d=dx1*dy2-dx2*dy1||1e-9,g=(sx*dy2-dx2*sy)/d,h=(dx1*sy-sx*dy1)/d;
+  const a=x1-x0+g*x1,b=x3-x0+h*x3,e=y1-y0+g*y1,f=y3-y0+h*y3;
+  return(u,v)=>{const w=g*u+h*v+1;return[(a*u+b*v+x0)/w,(e*u+f*v+y0)/w]};
+}
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const toBlob=(c,q)=>new Promise((y,n)=>c.toBlob(b=>b?y(b):n(Error('Bild')),'image/jpeg',q));
+async function blobToCanvas(blob,max){
+  const url=URL.createObjectURL(blob);
+  try{
+    const im=new Image();im.src=url;
+    await new Promise((y,n)=>{im.onload=y;im.onerror=()=>n(Error('Dieses Bild lässt sich nicht lesen. Versuche einen Screenshot davon.'))});
+    const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=mk(im.naturalWidth*s,im.naturalHeight*s),x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c;
+  }finally{URL.revokeObjectURL(url)}
+}
+function warp(src,corners){
+  const W=src.width,H=src.height,q=corners.map(([x,y])=>[x*W,y*H]),L=(a,b)=>Math.hypot(q[a][0]-q[b][0],q[a][1]-q[b][1]);
+  let w=(L(0,1)+L(3,2))/2,h=(L(0,3)+L(1,2))/2;const s=Math.min(1,2400/Math.max(w,h));
+  const o=mk(Math.max(20,w*s),Math.max(20,h*s)),x=o.getContext('2d');w=o.width;h=o.height;
+  const axis=q[0][0]===q[3][0]&&q[1][0]===q[2][0]&&q[0][1]===q[1][1]&&q[2][1]===q[3][1];
+  if(axis){x.drawImage(src,q[0][0],q[0][1],q[1][0]-q[0][0],q[3][1]-q[0][1],0,0,w,h);return o}
+  const S=src.getContext('2d').getImageData(0,0,W,H).data,out=x.createImageData(w,h),D=out.data,f=homo(q);let k=0;
+  for(let y=0;y<h;y++)for(let i=0;i<w;i++){
+    const m=f((i+.5)/w,(y+.5)/h),a=clamp(m[0]-.5,0,W-1.001),b=clamp(m[1]-.5,0,H-1.001),X=a|0,Y=b|0,u=a-X,v=b-Y,n=(Y*W+X)*4,l=n+W*4;
+    for(let c=0;c<3;c++)D[k+c]=(S[n+c]*(1-u)+S[n+4+c]*u)*(1-v)+(S[l+c]*(1-u)+S[l+4+c]*u)*v;
+    D[k+3]=255;k+=4;
+  }
+  x.putImageData(out,0,0);return o;
+}
+const SAMPLE={cols:23,rows:22};
+function sampleCanvas(){
+  const {cols:C,rows:R}=SAMPLE,s=36,c=mk(C*s,R*s),x=c.getContext('2d');
+  for(let r=0;r<R;r++)for(let k=0;k<C;k++){
+    const u=(k-11)/7.6,v=(9.6-r)/7.2,heart=(u*u+v*v-1)**3-u*u*v*v*v<=0;
+    let f='#f9e4ee';
+    if(heart)f='#b3246b';
+    if(heart&&k>5&&k<9&&r>4&&r<8&&k+r<14)f='#fff';
+    if(r===19||r===0)f=k%2?'#ffc53d':'#4a1d4f';
+    if(r>19)f='#4a1d4f';
+    x.fillStyle=f;x.fillRect(k*s,r*s,s,s);
+  }
+  x.strokeStyle='rgba(42,18,48,.45)';x.lineWidth=1.5;x.beginPath();
+  for(let k=0;k<=C;k++){x.moveTo(k*s,0);x.lineTo(k*s,R*s)}for(let r=0;r<=R;r++){x.moveTo(0,r*s);x.lineTo(C*s,r*s)}x.stroke();return c;
+}
+
+/* ---------- Speicher ----------
+   Auf claude.ai: Datenbank und Dateiablage der Seite. Woanders gehostet: IndexedDB im Browser. */
+async function cloudStore(){
+  const [db,as]=await Promise.all([claude.use('db'),claude.use('assets')]);
+  if(!db)throw Error('Der Speicher ist gerade nicht erreichbar. Bitte angemeldet neu laden.');
+  const col=db.collection('projects');
+  return{
+    watch:(ok,bad)=>col.onSnapshot(s=>ok(s.docs.map(d=>[d.id,d.data()]),s.metadata.fromCache),bad),
+    create:(id,d)=>col.doc(id).set(d),patch:(id,d)=>col.doc(id).update(d),
+    async del(id,img){await col.doc(id).delete();if(as)await as.delete(img).catch(()=>{})},
+    async put(b){if(!as)throw Error('Bilder hochladen geht nur als Eigentümer dieser Seite.');return(await as.upload(b,{type:'image/jpeg'})).id},
+    async img(id){const r=await fetch('/_blob/'+id);if(!r.ok)throw Error('Das Bild lässt sich gerade nicht laden.');return r.blob()},
+    drop:id=>as&&as.delete(id).catch(()=>{})
+  };
+}
+async function localStore(){
+  const req=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+  const o=indexedDB.open('maschenfenster',1);o.onupgradeneeded=()=>{o.result.createObjectStore('p');o.result.createObjectStore('i')};
+  const d=await req(o),st=(n,m)=>d.transaction(n,m).objectStore(n);let cb;
+  const emit=async()=>{const s=st('p','readonly'),[k,v]=await Promise.all([req(s.getAllKeys()),req(s.getAll())]);cb(k.map((x,i)=>[x,v[i]]),false)};
+  navigator.storage?.persist?.().catch(()=>{});
+  return{
+    watch(ok,bad){cb=ok;emit().catch(bad)},
+    async create(id,x){await req(st('p','readwrite').put(x,id));await emit()},
+    async patch(id,x){const s=st('p','readwrite'),v=await req(s.get(id));if(v)await req(s.put({...v,...x},id))},
+    async del(id,img){await req(st('p','readwrite').delete(id));await req(st('i','readwrite').delete(img));await emit()},
+    async put(b){const id=newId();await req(st('i','readwrite').put(b,id));return id},
+    async img(id){const b=await req(st('i','readonly').get(id));if(!b)throw Error('Das Bild fehlt.');return b},
+    drop:id=>req(st('i','readwrite').delete(id))
+  };
+}
+
+let store,P=new Map(),loaded=false,loadMsg='Lade Projekte …';
+let S={view:'list',id:null,step:1,zoom:1};
+let cur=null; /* {id,src,warp,key} Bild des offenen Projekts */
+const dirty={},fly={};let recovered=false;
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const pending=()=>{const o={};for(const k of new Set([...Object.keys(dirty),...Object.keys(fly)]))o[k]={...fly[k],...dirty[k]};return o};
+const timers={};
+function change(id,part){
+  const p=P.get(id);if(!p)return;
+  part={...part,updated:Date.now()};Object.assign(p,part);dirty[id]={...dirty[id],...part};LS.set('mf-pending',pending());
+  clearTimeout(timers[id]);timers[id]=setTimeout(flush,500,id);
+}
+let warned=false;
+async function flush(id){
+  if(fly[id]||!dirty[id])return;
+  fly[id]=dirty[id];delete dirty[id];let ok=true;
+  try{await store.patch(id,fly[id]);if(warned){warned=false;toast('Wieder gespeichert')}}
+  catch(e){ok=false;dirty[id]={...fly[id],...dirty[id]};if(!P.has(id)||e?.code==='invalid_argument'&&!P.has(id))delete dirty[id];
+    if(!warned){warned=true;toast('Speichern klappt gerade nicht. Ich versuche es weiter.')}}
+  delete fly[id];LS.set('mf-pending',pending());
+  if(dirty[id]){clearTimeout(timers[id]);timers[id]=setTimeout(flush,ok?300:5000,id)}
+}
+const flushAll=()=>Object.keys(dirty).forEach(flush);
+addEventListener('online',flushAll);addEventListener('pagehide',flushAll);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();else wake()});
+
+const DEF={name:'',cols:20,rows:20,line:1,img:'',corners:[[0,0],[1,0],[1,1],[0,1]],off:'',win:5,start:'br',mode:'flat',pos:{r:1,i:0},thumb:'',ready:false};
+const intIn=(v,a,b,d)=>Number.isFinite(+v)?clamp(Math.round(+v),a,b):d;
+function clean(d){
+  const p={...DEF,...d};
+  p.name=String(p.name);p.cols=intIn(p.cols,1,MAXN,20);p.rows=intIn(p.rows,1,MAXN,20);p.win=intIn(p.win,1,12,5);p.line=clamp(+p.line||0,0,6);
+  if(!/^[bt][lr]$/.test(p.start))p.start='br';
+  if(!Array.isArray(p.corners)||p.corners.length!==4||!p.corners.every(c=>Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)))p.corners=DEF.corners;
+  p.pos={r:+p.pos?.r||1,i:+p.pos?.i||0};p.off=/^[A-Za-z0-9+/]*=*$/.test(p.off)?p.off:'';
+  if(!/^data:image\/jpeg;base64,/.test(p.thumb))p.thumb='';
+  return p;
+}
+function onDocs(docs,cached){
+  const mine=pending(),old=P;P=new Map();
+  const was=old.has(S.id)?geo(old.get(S.id))+old.get(S.id).name:'';
+  /* Objekte behalten, damit offene Ansichten nicht auf alten Kopien arbeiten */
+  for(const [id,d] of docs)P.set(id,Object.assign(old.get(id)||{},clean({...d,...mine[id]})));
+  if(!cached){loaded=true;
+    if(!recovered){recovered=true;const l=LS.get('mf-pending')||{};for(const id in l){const p=P.get(id);if(p&&l[id].updated>(p.updated||0)){const {updated,...x}=l[id];Object.assign(p,clean({...p,...x}));change(id,x)}}}
+  }else if(docs.length)loaded=true;
+  if(S.view==='list')render();
+  else if(S.id&&!P.has(S.id)){if(!cached){S.view='list';render()}else if(old.has(S.id))P.set(S.id,old.get(S.id))}
+  else if(S.view==='work'){const b=P.get(S.id);if(was!==geo(b)+b.name)render();else paintWork()}
+}
+const geo=p=>JSON.stringify([p.cols,p.rows,p.off,p.line,p.corners,p.img,p.win,p.start,p.mode]);
+
+/* ---------- Dialoge ---------- */
+let toastT;
+function toast(msg,label,fn){
+  const t=$('#toast');t.textContent=msg;if(label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{t.style.display='none';fn()};t.append(b)}
+  t.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',label?7000:3000);
+}
+function ask(html,wire){dlg.innerHTML=html;wire(id=>dlg.querySelector('#'+id));dlg.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>dlg.close());if(!dlg.open)dlg.showModal()}
+const fail=e=>toast(e?.message&&!e.code?e.message:'Das hat nicht geklappt. Bitte noch einmal versuchen.');
+
+/* ---------- Ansichten ---------- */
+function frame(title,l,r,body,cls=''){app.innerHTML=`<header>${l||'<span></span>'}<h1>${esc(title)}</h1>${r||'<span></span>'}</header><main class="${cls}">${body}</main>`}
+function go(view,o={}){Object.assign(S,{view},o);render()}
+function render(){
+  if(S.view!=='list'&&S.view!=='settings'&&!P.has(S.id))S.view='list';
+  ({list:vList,settings:vSettings,edit:vEdit,work:vWork})[S.view]();wake();
+}
+function vList(){
+  const top=$('main')?.scrollTop||0;
+  if(!loaded){frame('Maschenfenster','','',`<p class="mute">${esc(loadMsg)}</p>`);return}
+  const list=[...P].sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));
+  frame('Meine Projekte',icon('set','gear','Einstellungen'),icon('add','plus','Neues Projekt'),list.length?list.map(([id,p])=>{
+    const s=p.ready?doneShare(p):0,q=p.ready?(s===1?'Fertig':`Reihe ${norm(p).r} von ${p.rows}`):'Noch nicht eingerichtet';
+    return`<div class="card" data-id="${esc(id)}">${p.thumb?`<img class="pic" alt="" src="${esc(p.thumb)}">`:'<span class="pic"></span>'}<button class="txt"><b>${esc(p.name||'Ohne Namen')}</b><span class="mute">${q}</span><span class="bar"><i style="width:${s*100}%"></i></span></button>${icon('','more','Mehr zu '+esc(p.name))}</div>`}).join('')
+   :`<div class="empty"><h2>Foto rein, Masche für Masche raus</h2><p class="mute">Lade ein Foto oder einen Screenshot deiner Strickschrift. Du siehst immer nur die nächsten Maschen und verlierst nie die Stelle.</p><div class="stack"><button class="main" id="add2">Strickschrift hinzufügen</button><button id="demo">Mit Beispielherz ausprobieren</button></div></div>`);
+  $('main').scrollTop=top;
+  $('#set').onclick=()=>go('settings');$('#add').onclick=pick;
+  if($('#add2')){$('#add2').onclick=pick;$('#demo').onclick=e=>{e.target.disabled=true;demo().catch(x=>{e.target.disabled=false;fail(x)})};const c=sampleCanvas();$('.empty').prepend(c)}
+  document.querySelectorAll('.card').forEach(c=>{const id=c.dataset.id;c.querySelector('.txt').onclick=()=>openP(id);c.querySelector('.pic').onclick=()=>openP(id);c.querySelector('.icon').onclick=()=>menu(id)});
+}
+const openP=id=>P.get(id).ready?go('work',{id,zoom:1}):go('edit',{id,step:1,zoom:1});
+const pick=()=>{$('#photo').value='';$('#photo').click()};
+$('#photo').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{toast('Bild wird vorbereitet …');const c=await blobToCanvas(f,2600);await create(c,{name:f.name.replace(/\.[^.]*$/,'').replace(/^(IMG|image|Bildschirmfoto).*/i,'')||'Neues Projekt'});$('#toast').style.display='none'}catch(x){fail(x)}
+};
+async function create(canvas,part,view='edit'){
+  const img=await store.put(await toBlob(canvas,.92)),id=newId(),d={...DEF,...part,img,updated:Date.now()};
+  try{await store.create(id,d)}catch(x){store.drop(img);throw x}
+  if(!P.has(id))P.set(id,clean(d));
+  go(view,{id,step:1,zoom:1});
+}
+function thumbOf(w){const s=Math.min(w.width,w.height),c=mk(128,128);c.getContext('2d').drawImage(w,(w.width-s)/2,(w.height-s)/2,s,s,0,0,128,128);return c.toDataURL('image/jpeg',.7)}
+const demo=()=>{const c=sampleCanvas();return create(c,{...SAMPLE,name:'Beispielherz',ready:true,thumb:thumbOf(c)},'work')};
+function menu(id){
+  const p=P.get(id);
+  ask(`<h2>${esc(p.name||'Ohne Namen')}</h2><div class="stack"><button id="m1">Raster und Einstellungen</button><button id="m2">Von vorn beginnen</button><button id="m3" class="bad">Projekt löschen</button><button data-x>Schließen</button></div>`,q=>{
+    q('m1').onclick=()=>{dlg.close();go('edit',{id,step:1,zoom:1})};
+    q('m2').onclick=()=>{dlg.close();const o={...p.pos};change(id,{pos:{r:1,i:0}});render();toast('Fortschritt auf Anfang gesetzt.','Rückgängig',()=>{change(id,{pos:o});render()})};
+    q('m3').onclick=()=>ask(`<h2>„${esc(p.name)}“ löschen?</h2><p>Bild und Fortschritt sind danach weg.</p><div class="stack"><button id="y" class="bad">Endgültig löschen</button><button data-x>Behalten</button></div>`,q=>{q('y').onclick=async()=>{dlg.close();try{clearTimeout(timers[id]);delete dirty[id];await store.del(id,p.img);P.delete(id);LS.set('mf-pending',pending());render()}catch(x){fail(x)}}});
+  });
+}
+
+async function loadImg(p){
+  if(!cur||cur.img!==p.img){const img=p.img,src=await blobToCanvas(await store.img(img),2600);cur={img,src}}
+  const k=JSON.stringify(p.corners);if(cur.key!==k){cur.warp=warp(cur.src,p.corners);cur.key=k}
+  return cur;
+}
+/* Holt das Bild; bricht ab, wenn inzwischen eine andere Ansicht offen ist */
+let token=0;
+async function withImg(p,fn){
+  const t=++token;
+  try{await new Promise(r=>setTimeout(r));const c=await loadImg(p);if(t===token)fn(c)}
+  catch(x){if(t===token){const v=$('.view')||$('.crop');if(v){v.innerHTML='<div style="margin:auto;padding:20px;text-align:center"><p></p><button>Erneut laden</button></div>';v.querySelector('p').textContent=x.message||'Bild nicht verfügbar.';v.querySelector('button').onclick=()=>render()}}}
+}
+
+/* Blatt: entzerrtes Bild mit Raster im scrollbaren Rahmen */
+function sheet(view,p,w,strong){
+  const cw=view.clientWidth,ch=view.clientHeight,f=Math.min(cw/w.width,ch/w.height)*S.zoom,W=Math.floor(w.width*f),H=Math.floor(w.height*f);
+  const el=document.createElement('div');el.className='sheet';el.style.cssText=`width:${W}px;height:${H}px`;
+  const d=Math.min(devicePixelRatio||1,Math.sqrt(9e6/(W*H))),c=mk(W*d,H*d),x=c.getContext('2d');
+  x.drawImage(w,0,0,c.width,c.height);
+  const cx=c.width/p.cols,cy=c.height/p.rows,b=bits(p);
+  x.fillStyle='rgba(60,45,64,.86)';for(let i=0;i<b.length;i++)if(b[i])x.fillRect(i%p.cols*cx,(i/p.cols|0)*cy,cx+.5,cy+.5);
+  if(p.line>0){
+    const right=p.start[1]==='r',bot=p.start[0]==='b';x.strokeStyle=strong?'#e0115f':'rgba(42,18,48,.6)';
+    for(const ten of[0,1]){x.lineWidth=p.line*d*(ten?2:1);x.beginPath();
+      for(let k=0;k<=p.cols;k++)if(((right?p.cols-k:k)%10===0)==ten){x.moveTo(k*cx,0);x.lineTo(k*cx,c.height)}
+      for(let k=0;k<=p.rows;k++)if(((bot?p.rows-k:k)%10===0)==ten){x.moveTo(0,k*cy);x.lineTo(c.width,k*cy)}x.stroke()}
+  }
+  el.append(c);view.replaceChildren(el);
+  el.cell=e=>{const r=el.getBoundingClientRect();return[clamp((e.clientX-r.left)/r.width*p.cols|0,0,p.cols-1),clamp((e.clientY-r.top)/r.height*p.rows|0,0,p.rows-1)]};
+  return el;
+}
+const box=(p,cls,c0,y,n,h=1)=>`<i class="${cls}" style="left:${c0/p.cols*100}%;top:${y/p.rows*100}%;width:${n/p.cols*100}%;height:${h/p.rows*100}%"></i>`;
+function runs(cells){const s=[...cells].sort((a,b)=>a-b),o=[];for(const c of s){const l=o[o.length-1];if(l&&l[0]+l[1]===c)l[1]++;else o.push([c,1])}return o}
+const ZOOM='<div class="zoom"><button id="zo" aria-label="Verkleinern">−</button><span id="zt"></span><button id="zi" aria-label="Vergrößern">+</button></div>';
+function wireZoom(redraw){
+  const steps=[1,1.5,2,3,4,6,8],set=d=>{const v=$('.view'),fx=(v.scrollLeft+v.clientWidth/2)/v.scrollWidth,fy=(v.scrollTop+v.clientHeight/2)/v.scrollHeight;S.zoom=steps[clamp(steps.indexOf(S.zoom)+d,0,6)];show();redraw();v.scrollLeft=fx*v.scrollWidth-v.clientWidth/2;v.scrollTop=fy*v.scrollHeight-v.clientHeight/2};
+  const show=()=>{$('#zt').textContent=S.zoom*100+' %';$('#zo').disabled=S.zoom===1;$('#zi').disabled=S.zoom===8};
+  $('#zo').onclick=()=>set(-1);$('#zi').onclick=()=>set(1);show();
+}
+
+/* ---------- Bearbeiten ---------- */
+const num=(id,l,v,step=1)=>`<div><label for="${id}">${l}</label><div class="num"><button data-n="${id}" data-d="${-step}" aria-label="${l} weniger">−</button><input id="${id}" inputmode="decimal" value="${v}"><button data-n="${id}" data-d="${step}" aria-label="${l} mehr">+</button></div></div>`;
+function wireNum(id,lo,hi,step,fn){
+  const el=$('#'+id),set=v=>{v=parseFloat(String(v).replace(',','.'));if(!Number.isFinite(v))v=last;v=clamp(Math.round(v/step)*step,lo,hi);el.value=v;if(v!==last){last=v;fn(v)}};let last=+el.value;
+  el.onchange=()=>set(el.value);document.querySelectorAll(`[data-n=${id}]`).forEach(b=>b.onclick=()=>set(last+ +b.dataset.d));
+}
+function vEdit(){
+  const p=P.get(S.id),id=S.id,st=S.step;
+  frame('Raster einrichten',icon('bk','back','Zurück'),'',`<nav class="steps">${['Zuschnitt','Leere Maschen','Arbeitsweise'].map((t,i)=>`<button data-s="${i+1}" ${st===i+1?'aria-current="step"':''}>${t}</button>`).join('')}</nav><div id="body"></div>`);
+  $('#bk').onclick=()=>finish(false);document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('edit',{step:+b.dataset.s,zoom:1}));
+  [,edCrop,edOff,edSet][st](p,id);
+}
+function finish(work){
+  const id=S.id,p=P.get(id),part={pos:norm(p)};if(work)part.ready=true;
+  if(cur?.img===p.img&&cur.key===JSON.stringify(p.corners))part.thumb=thumbOf(cur.warp);
+  change(id,part);go(work?'work':'list',{zoom:1});
+}
+function edCrop(p,id){
+  $('#body').innerHTML=`<p class="mute">Zieh die vier Punkte genau auf die äußeren Ecken des Musters. Das Raster muss auf den Kästchen liegen.</p><div class="crop"><p class="mute">Lade Bild …</p></div>
+  <div class="pair">${num('cols','Maschen (Breite)',p.cols)}${num('rows','Reihen (Höhe)',p.rows)}</div><div class="pair">${num('line','Linienstärke',p.line,.5)}<div><span class="lab">Ecken</span><button class="wide" id="full">Ganzes Bild</button></div></div><button class="main wide" id="nx">Weiter</button>`;
+  $('#nx').onclick=()=>go('edit',{step:2,zoom:1});
+  withImg(p,({src})=>{
+    const el=$('.crop'),w=Math.min(el.parentNode.clientWidth,innerHeight*.55*src.width/src.height),h=w*src.height/src.width;el.style.width=w+'px';
+    const d=Math.min(devicePixelRatio||1,2),c=mk(w*d,h*d),x=c.getContext('2d');el.replaceChildren(c);
+    const paint=(g,s,ox,oy,lw)=>{ /* Bild + Raster, s = Pixel je Quellbild-Pixel */
+      g.drawImage(src,-ox*s,-oy*s,src.width*s,src.height*s);
+      const f=homo(p.corners.map(([a,b])=>[(a*src.width-ox)*s,(b*src.height-oy)*s]));g.strokeStyle='#e0115f';g.lineWidth=lw;g.beginPath();
+      const ln=(a,b,e,k)=>{g.moveTo(...f(a,b));g.lineTo(...f(e,k))};
+      for(let k=0;k<=p.cols;k++)ln(k/p.cols,0,k/p.cols,1);for(let k=0;k<=p.rows;k++)ln(0,k/p.rows,1,k/p.rows);g.stroke()};
+    const draw=()=>{x.clearRect(0,0,c.width,c.height);paint(x,c.width/src.width,0,0,Math.max(.5,p.line)*d);hs.forEach((b,i)=>{b.style.left=p.corners[i][0]*100+'%';b.style.top=p.corners[i][1]*100+'%'})};
+    const lo=$('#loupe'),lx=lo.getContext('2d');
+    const loupe=(i,e)=>{const s=c.width/src.width/d*2*3,[a,b]=p.corners[i];lx.fillStyle='#000';lx.fillRect(0,0,260,260);paint(lx,s,a*src.width-130/s,b*src.height-130/s,2);
+      lo.style.display='block';lo.style.left=clamp(e.clientX-65,4,innerWidth-134)+'px';lo.style.top=(e.clientY>200?e.clientY-175:e.clientY+50)+'px'};
+    const valid=q=>{for(let i=0;i<4;i++){const [a,b,e]=[q[i],q[(i+1)%4],q[(i+2)%4]];if((b[0]-a[0])*(e[1]-b[1])-(b[1]-a[1])*(e[0]-b[0])<.0004)return false}return true};
+    const hs=['links oben','rechts oben','rechts unten','links unten'].map((t,i)=>{
+      const b=document.createElement('button');b.className='h';b.setAttribute('aria-label','Ecke '+t);let from;
+      const move=(a,v)=>{const q=p.corners.map(z=>[...z]);q[i]=[clamp(a,0,1),clamp(v,0,1)];if(!valid(q))return;p.corners=q;change(id,{corners:q});draw()};
+      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);from=[e.clientX,e.clientY,...p.corners[i]];loupe(i,e)};
+      b.onpointermove=e=>{if(from){move(from[2]+(e.clientX-from[0])/w,from[3]+(e.clientY-from[1])/h);loupe(i,e)}};
+      b.onpointerup=b.onpointercancel=()=>{from=null;lo.style.display='none'};
+      b.onkeydown=e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k){e.preventDefault();move(p.corners[i][0]+k[0]/src.width,p.corners[i][1]+k[1]/src.height)}};
+      el.append(b);return b});
+    const grid=(k,v)=>{const had=p.off;change(id,{[k]:v,...(k==='line'?{}:{off:''})});if(had&&k!=='line')toast('Leere Maschen wurden zurückgesetzt.');draw()};
+    wireNum('cols',1,MAXN,1,v=>grid('cols',v));wireNum('rows',1,MAXN,1,v=>grid('rows',v));wireNum('line',0,6,.5,v=>grid('line',v));
+    $('#full').onclick=()=>{p.corners=DEF.corners.map(z=>[...z]);change(id,{corners:p.corners});draw()};
+    draw();
+  });
+}
+function edOff(p,id){
+  $('#body').innerHTML=`<p class="mute">Kein Kästchen, das du strickst? Tippe es an, dann wird es übersprungen. Meist gibt es keine, dann einfach weiter.</p><div class="seg" style="margin-bottom:8px"><button id="t1" aria-pressed="true">Einzeln</button><button id="t2" aria-pressed="false">Rechteck</button><button id="un" disabled>Rückgängig</button></div>${ZOOM}<div class="view" style="height:46vh;margin:8px 0"><p class="mute" style="margin:auto">Lade Bild …</p></div><p class="mute" id="cnt"></p><button class="main wide" id="nx">Weiter</button>`;
+  $('#nx').onclick=()=>go('edit',{step:3});
+  withImg(p,({warp:w})=>{
+    let rect=false,first=null;const undo=[],v=$('.view');
+    const draw=()=>{const l=v.scrollLeft,t=v.scrollTop,el=sheet(v,p,w,true);v.scrollLeft=l;v.scrollTop=t;el.onclick=e=>tap(el.cell(e));
+      if(first)el.insertAdjacentHTML('beforeend',box(p,'first',first[0],first[1],1));
+      const n=bits(p).reduce((a,b)=>a+b,0);$('#cnt').textContent=first?'Jetzt die gegenüberliegende Ecke antippen.':n?`${n} von ${p.cols*p.rows} Maschen werden übersprungen.`:'Alle Maschen werden gestrickt.';$('#un').disabled=!undo.length};
+    const save=b=>{undo.push(p.off);change(id,{off:pack(b)})};
+    const tap=([c,y])=>{const b=bits(p).slice();
+      if(!rect){b[y*p.cols+c]^=1;save(b)}
+      else if(!first)first=[c,y];
+      else{const val=b[first[1]*p.cols+first[0]]?0:1;for(let r=Math.min(y,first[1]);r<=Math.max(y,first[1]);r++)for(let k=Math.min(c,first[0]);k<=Math.max(c,first[0]);k++)b[r*p.cols+k]=val;first=null;save(b)}
+      draw()};
+    const tool=r=>{rect=r;first=null;$('#t1').setAttribute('aria-pressed',!r);$('#t2').setAttribute('aria-pressed',r);draw()};
+    $('#t1').onclick=()=>tool(false);$('#t2').onclick=()=>tool(true);$('#un').onclick=()=>{change(id,{off:undo.pop()});draw()};
+    wireZoom(draw);draw();
+  });
+}
+function edSet(p,id){
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('');
+  $('#body').innerHTML=`<div class="stack" style="gap:18px"><div><label for="nm">Name</label><input id="nm" maxlength="80" value="${esc(p.name)}"></div>
+  <div><label for="stt">Die erste Masche ist</label><select id="stt">${opt({br:'unten rechts',bl:'unten links',tr:'oben rechts',tl:'oben links'},p.start)}</select></div>
+  <div><label for="md">Arbeitsweise</label><select id="md">${opt({flat:'Hin- und Rückreihen (Richtung wechselt)',round:'In Runden (immer gleiche Richtung)'},p.mode)}</select></div>
+  ${num('win','Maschen im Fenster',p.win)}<button class="main wide" id="ok">Los geht’s</button></div>`;
+  $('#nm').oninput=e=>change(id,{name:e.target.value});$('#stt').onchange=e=>change(id,{start:e.target.value});$('#md').onchange=e=>change(id,{mode:e.target.value});
+  wireNum('win',1,12,1,v=>change(id,{win:v}));
+  $('#ok').onclick=()=>{let n=0;for(let r=1;r<=p.rows;r++)n+=rowCells(P.get(id),r).length;n?finish(true):toast('Es gibt keine aktive Masche. Prüfe „Leere Maschen“.')};
+  withImg(p,()=>{});
+}
+
+/* ---------- Arbeiten ---------- */
+let sheetEl=null;
+function vWork(){
+  const p=P.get(S.id);sheetEl=null;
+  frame(p.name||'Ohne Namen',icon('bk','back','Zurück zu den Projekten'),icon('ed','gear','Raster und Einstellungen'),
+  `${ZOOM}<div class="view"><p class="mute" style="margin:auto">Lade Bild …</p></div><div class="info"><span id="il"></span><button id="rw"></button><span id="ir"></span></div><span class="dir" id="dir" aria-live="polite"></span><div class="tiles"></div><div class="go"><button id="pv">Zurück</button><button class="main" id="nx">Weiter</button></div>`,'work');
+  $('#bk').onclick=()=>go('list');$('#ed').onclick=()=>go('edit',{step:1,zoom:1});$('#rw').onclick=()=>jump();
+  $('#nx').onclick=()=>move(stepFwd);$('#pv').onclick=()=>move(stepBack);
+  paintWork();
+  withImg(p,({warp:w})=>{const draw=()=>{const q=P.get(S.id);sheetEl=sheet($('.view'),q,w);sheetEl.onclick=e=>{const [c,y]=sheetEl.cell(e),r=q.start[0]==='b'?q.rows-y:y+1,i=rowCells(P.get(S.id),r).indexOf(c);if(i>=0)jump(r,i+1);else toast('Dieses Kästchen wird übersprungen.')};paintWork()};wireZoom(draw);S.redraw=draw;draw()});
+}
+function move(fn){const p=P.get(S.id),a=norm(p),b=fn(p);if(a.r===b.r&&a.i===b.i)return;change(S.id,{pos:b});paintWork()}
+function paintWork(){
+  const p=P.get(S.id),{r,i}=norm(p),all=rowCells(p,r),n=all.length,end=i>=n,win=all.slice(i,i+p.win),left=goesLeft(p,r),y=imgRow(p,r);
+  const wk=i+' fertig',tg=Math.max(0,n-i-win.length)+' danach';
+  $('#il').textContent=left?tg:wk;$('#ir').textContent=left?wk:tg;$('#rw').textContent=(p.mode==='round'?'Runde ':'Reihe ')+r;
+  $('#dir').textContent=end?'Geschafft! Das ganze Muster ist fertig.':left?'← nach links':'nach rechts →';
+  $('#nx').disabled=end;$('#pv').disabled=r===(nextRow(p,0,1)||1)&&i===0;
+  if(!sheetEl)return;
+  const bot=p.start[0]==='b';let h=r>1?box(p,'d',0,bot?y+1:0,p.cols,r-1):'';
+  h+=runs(all.slice(0,i)).map(([c,k])=>box(p,'d',c,y,k)).join('')+runs(win).map(([c,k])=>box(p,'w',c,y,k)).join('');
+  sheetEl.querySelectorAll('i').forEach(e=>e.remove());sheetEl.insertAdjacentHTML('beforeend',h);
+  const v=$('.view'),m=win[win.length>>1]??0;
+  if(S.zoom>1){const x=(m+.5)/p.cols*sheetEl.offsetWidth,t=(y+.5)/p.rows*sheetEl.offsetHeight;v.scrollTo({left:x-v.clientWidth/2,top:t-v.clientHeight/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  /* Kacheln in Bildreihenfolge, darunter bzw. darüber die vorherige Reihe */
+  const T=$('.tiles'),W=cur.warp,cw=W.width/p.cols,ch=W.height/p.rows,cols=[...win].sort((a,b)=>a-b),b=bits(p);
+  const size=Math.min(76,(T.clientWidth-(p.win-1)*6)/p.win);T.style.gridTemplateColumns=`repeat(${Math.max(1,cols.length)},${size}px)`;T.replaceChildren();
+  const tile=(c,row,cls)=>{const t=mk(152,152),g=t.getContext('2d');t.className=cls;
+    if(row<0||row>=p.rows)t.style.visibility='hidden';else if(b[row*p.cols+c]){g.fillStyle='#6d5273';g.fillRect(0,0,152,152)}else g.drawImage(W,c*cw,row*ch,cw,ch,0,0,152,152);return t};
+  const now=cols.map(c=>tile(c,y,'')),pre=cols.map(c=>tile(c,r>1?imgRow(p,r-1):-1,'prev'));
+  T.append(...(bot?[...now,...pre]:[...pre,...now]));
+}
+function jump(r,s){
+  const p=P.get(S.id),id=S.id,a=norm(p);r??=a.r;s??=Math.min(a.i+1,rowCells(p,r).length);
+  ask(`<h2>Zu einer Stelle springen</h2><div class="stack"><div><label for="jr">Reihe (1–${p.rows})</label><input id="jr" inputmode="numeric" value="${r}"></div><div><label for="js">Nächste Masche <span class="mute" id="jh"></span></label><input id="js" inputmode="numeric" value="${s}"></div><button class="main" id="jg">Hierhin springen</button><button data-x>Abbrechen</button></div>`,q=>{
+    const R=()=>intIn(q('jr').value,1,p.rows,r),hint=()=>{const n=rowCells(p,R()).length;q('jh').textContent=n?`(1–${n}, ${goesLeft(p,R())?'von rechts':'von links'} gezählt)`:'(Reihe ist leer)';q('jg').disabled=!n};
+    q('jr').oninput=hint;hint();
+    q('jg').onclick=()=>{const rr=R(),n=rowCells(p,rr).length;dlg.close();change(id,{pos:{r:rr,i:intIn(q('js').value,1,n,1)-1}});paintWork();toast('Gesprungen.','Rückgängig',()=>{change(id,{pos:a});if(S.view==='work'&&S.id===id)paintWork()})};
+  });
+}
+addEventListener('keydown',e=>{if(S.view!=='work'||dlg.open)return;if(e.key==='ArrowRight')move(stepFwd);else if(e.key==='ArrowLeft')move(stepBack)});
+let rsT,lastW=innerWidth,lastH=innerHeight;
+addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const w=innerWidth!==lastW,h=innerHeight!==lastH;lastW=innerWidth;lastH=innerHeight;if(dlg.open||document.activeElement?.matches('input'))return;if(S.view==='work'&&sheetEl&&(w||h))S.redraw();else if(S.view==='edit'&&w)render()},200)});
+
+/* ---------- Bildschirm an ---------- */
+let lock=null;
+async function wake(){
+  const want=S.view==='work'&&LS.get('mf-awake')!==false&&!document.hidden;
+  if(!want){if(lock){lock.release().catch(()=>{});lock=null}return true}
+  if(lock&&!lock.released)return true;
+  try{lock=await navigator.wakeLock.request('screen');return true}catch{return false}
+}
+
+/* ---------- Einstellungen ---------- */
+async function vSettings(){
+  frame('Einstellungen',icon('bk','back','Zurück'),'',`<div class="row"><div><label for="aw" style="margin:0">Bildschirm anlassen</label><span class="mute" id="awt">Gilt, solange ein Muster offen ist.</span></div><input type="checkbox" id="aw"></div>
+  <div class="row"><div><b style="font-weight:500">Sicherung</b><br><span class="mute">Alle Projekte mit Bildern in einer Datei. Deine Daten liegen nur auf diesem Gerät, sichere sie ab und zu.</span></div></div>
+  <div class="pair"><button id="ex">Speichern</button><button id="im">Einlesen</button></div><button class="wide" id="demo">Beispielherz hinzufügen</button>
+  <p class="mute" style="margin-top:18px">Hell oder dunkel richtet sich nach deinem Gerät.</p>`);
+  $('#bk').onclick=()=>go('list');const a=$('#aw');a.checked=LS.get('mf-awake')!==false;a.onchange=()=>LS.set('mf-awake',a.checked);
+  if(!navigator.wakeLock){a.checked=false;a.disabled=true;$('#awt').textContent='Dein Browser unterstützt das hier nicht.'}
+  else navigator.wakeLock.request('screen').then(l=>l.release()).catch(()=>{if($('#awt'))$('#awt').textContent='Hier blockiert. Stell stattdessen die automatische Sperre am Gerät länger.'});
+  $('#im').onclick=()=>{$('#backup').value='';$('#backup').click()};$('#ex').onclick=()=>exportAll().catch(fail);
+  $('#demo').onclick=()=>demo().catch(fail);
+}
+const b64=b=>new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(r.result);r.onerror=n;r.readAsDataURL(b)});
+async function exportAll(){
+  if(!P.size)return toast('Noch keine Projekte da.');
+  toast('Sicherung wird erstellt …');const out=[];
+  for(const p of P.values()){const {_b,_bs,_bn,...d}=p;out.push({...d,photo:await b64(await store.img(p.img))})}
+  const blob=new Blob([JSON.stringify({app:'maschenfenster',v:1,projects:out})],{type:'application/json'}),t=new Date(),name=`maschenfenster-${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}.json`;
+  if(window.claude?.use){const d=await claude.use('downloads');if(!d)throw Error('Speichern von Dateien geht hier nicht.');await d.save({filename:name,data:blob})}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}
+}
+$('#backup').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    let j;try{j=JSON.parse(await f.text())}catch{}
+    if(j?.app!=='maschenfenster'||!Array.isArray(j.projects))throw Error('Das ist keine Sicherung dieser App.');
+    toast('Sicherung wird eingelesen …');let n=0;
+    for(const {photo,img,...d} of j.projects){
+      const s=atob(String(photo).split(',')[1]),a=Uint8Array.from(s,c=>c.charCodeAt(0));
+      const c=clean(d),id=await store.put(new Blob([a],{type:'image/jpeg'})),k=newId(),doc={...c,img:id};await store.create(k,doc);if(!P.has(k))P.set(k,clean(doc));n++}
+    go('list');toast(n+(n===1?' Projekt':' Projekte')+' eingelesen');
+  }catch(x){fail(x)}
+};
+
+/* ---------- Start ---------- */
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+async function boot(d){
+  if(d?.id)Object.assign(S,{view:d.view,id:d.id,step:d.step||1});
+  const want={...S};S.view='list';render();
+  const t=setTimeout(()=>{if(!loaded){loadMsg='Die Projekte sind gerade nicht erreichbar. Ich versuche es weiter.';render()}},10000);
+  try{
+    store=await(window.claude?.use?cloudStore():localStore());
+    store.watch((a,c)=>{const f=!loaded;onDocs(a,c);if(loaded){clearTimeout(t);if(f&&want.id&&P.has(want.id)){Object.assign(S,want);render()}}},()=>{clearTimeout(t);if(loaded)toast('Verbindung verloren. Bitte neu laden.');else{loadMsg='Verbindung verloren. Bitte neu laden.';render()}});
+  }catch(x){clearTimeout(t);loadMsg=x.message||'Der Speicher ist nicht verfügbar.';render()}
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({view:S.view,id:S.id,step:S.step}));
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+</script>
+</body>
+</html>
